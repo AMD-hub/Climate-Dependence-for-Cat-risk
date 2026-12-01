@@ -1,0 +1,18 @@
+[project]
+name = "climate-dependence-for-cat-risk"
+version = "0.1.0"
+requires-python = ">=3.15"
+dependencies = [
+    "cartopy>=0.26.0",
+    "hurdat2parser>=2.3.0.1",
+    "matplot2tikz>=0.5.4",
+    "matplotlib>=3.11.2",
+    "numpy>=2.5.5",
+    "pandas>=3.1.1",
+    "scipy>=1.18.1",
+    "seaborn>=0.13.2",
+    "shapely>=2.2.0",
+    "statsmodels>=0.15.0",
+    "tikzplotlib>=0.10.1",
+    "tropycal>=1.5.2",
+]
