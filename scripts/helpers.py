@@ -3,6 +3,9 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 import matplotlib.pyplot as plt
+from scipy import stats
+from statsmodels.graphics.tsaplots import plot_acf
+from statsmodels.stats.diagnostic import acorr_ljungbox
 
 def read_climate_index(
     file: str,
@@ -84,7 +87,7 @@ def seasonal_averaging(ds, months, time_dim="time", require_full=False):
     return xr.Dataset(out)
 
 
-def plot_hurricane_counts_and_indices(
+def plot_MA_hurricane_and_indices(
     data: pd.DataFrame,
     indices: list[str],
     climate_axis_label: str,
@@ -149,4 +152,92 @@ def plot_hurricane_counts_and_indices(
 
     fig.tight_layout()
     fig.savefig(filename, dpi=300, bbox_inches="tight")
+    plt.show()
+
+
+
+def plot_glm_diagnostics(results, index: pd.Index, filename: str | Path) -> None:
+    """2x2 residual diagnostics: residuals vs fitted, over time, and Q-Q plot."""
+    fitted = results.fittedvalues
+    pearson = results.resid_pearson
+    deviance = results.resid_deviance
+
+    fig, axes = plt.subplots(2, 2, figsize=(13, 9))
+
+    axes[0, 0].scatter(fitted, pearson, alpha=0.75)
+    axes[0, 0].axhline(0, color="black", linestyle="--", linewidth=1)
+    axes[0, 0].axhline(2, color="tab:red", linestyle=":", linewidth=1)
+    axes[0, 0].axhline(-2, color="tab:red", linestyle=":", linewidth=1)
+    axes[0, 0].set(
+        xlabel="Fitted mean",
+        ylabel="Pearson residuals",
+        title="Pearson residuals vs fitted",
+    )
+
+    axes[0, 1].scatter(fitted, deviance, alpha=0.75)
+    axes[0, 1].axhline(0, color="black", linestyle="--", linewidth=1)
+    axes[0, 1].set(
+        xlabel="Fitted mean",
+        ylabel="Deviance residuals",
+        title="Deviance residuals vs fitted",
+    )
+
+    axes[1, 0].plot(index, pearson, marker="o", markersize=4)
+    axes[1, 0].axhline(0, color="black", linestyle="--", linewidth=1)
+    axes[1, 0].axhline(2, color="tab:red", linestyle=":", linewidth=1)
+    axes[1, 0].axhline(-2, color="tab:red", linestyle=":", linewidth=1)
+    axes[1, 0].set(
+        xlabel="Season",
+        ylabel="Pearson residuals",
+        title="Pearson residuals over time",
+    )
+
+    stats.probplot(deviance, dist="norm", plot=axes[1, 1])
+    axes[1, 1].set_title("Deviance residual Q-Q plot")
+
+    for ax in axes.flat:
+        ax.grid(alpha=0.2)
+
+    fig.tight_layout()
+    fig.savefig(filename, dpi=300, bbox_inches="tight")
+    plt.show()
+
+
+def plot_observed_vs_fitted(
+    index: pd.Index,
+    observed: pd.Series,
+    fitted: pd.Series,
+    ylabel: str,
+    title: str,
+    filename: str | Path | None = None,
+) -> None:
+    """Line plot of observed values against fitted means (on the response scale)."""
+    fig, ax = plt.subplots(figsize=(12, 5))
+
+    ax.plot(index, observed, marker="o", markersize=4, label="Observed")
+    ax.plot(index, fitted, marker="o", markersize=4, label="Fitted mean")
+
+    ax.set_xlabel("Season")
+    ax.set_ylabel(ylabel)
+    ax.set_title(title)
+    ax.grid(alpha=0.25)
+    ax.legend()
+
+    fig.tight_layout()
+    if filename is not None:
+        fig.savefig(filename, dpi=300, bbox_inches="tight")
+    plt.show()
+
+
+def ljung_box_table(residuals, lags: list[int]) -> pd.DataFrame:
+    """Ljung-Box test of residual autocorrelation at the given lags."""
+    return acorr_ljungbox(residuals, lags=lags, return_df=True)
+
+
+def plot_residual_acf(residuals, lags: int) -> None:
+    """ACF plot of residuals (zero lag excluded)."""
+    fig, ax = plt.subplots(figsize=(8, 4))
+    plot_acf(residuals, lags=lags, zero=False, ax=ax)
+    ax.set_title("ACF of Pearson residuals")
+    fig.tight_layout()
     plt.show()
